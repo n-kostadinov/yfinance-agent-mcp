@@ -17,6 +17,12 @@ All notable changes to this project are documented here. The format follows
 
 - The release workflow can also be started by hand on a version tag.
 
+### Fixed
+
+- `get_ticker_dataset` with `dataset="isin"` answers `not_found` instead of returning `-`
+  as data when yfinance cannot look the ISIN up. Since December 2026 this is every symbol:
+  the Business Insider search that yfinance 1.8.0 uses for ISINs no longer answers.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added

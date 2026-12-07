@@ -185,6 +185,12 @@ def test_missing_prices_raise_not_found_instead_of_an_empty_result(
         gateway.history("GONE", period="5d")
 
 
+def test_isin_placeholder_raises_not_found_instead_of_a_dash(gateway: YFinanceGateway) -> None:
+    # yfinance answers "-" for symbols it cannot look up, such as crypto pairs.
+    with pytest.raises(NotFound, match="no ISIN could be looked up for BTC-USD"):
+        gateway.ticker_dataset("BTC-USD", "isin")
+
+
 def test_history_is_normalized_to_utc_bars_with_quote_fields(gateway: YFinanceGateway) -> None:
     history = gateway.history("AAPL", period="5d")
 

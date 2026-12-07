@@ -30,7 +30,7 @@ back as paged rows; text, dictionary and list datasets come back as `data`.
 | `insider_transactions` | Individual insider trades. |
 | `insider_roster_holders` | Insiders and their holdings. |
 | `dividends`, `splits`, `capital_gains`, `actions` | Corporate actions, newest first. |
-| `isin` | The ISIN code. |
+| `isin` | The ISIN code; `not_found` when yfinance cannot look it up. |
 | `sustainability` | ESG scores, where Yahoo has them. |
 | `sec_filings` | Recent SEC filings with type, title and links. |
 | `earnings_history` | Reported versus estimated EPS for recent quarters. |

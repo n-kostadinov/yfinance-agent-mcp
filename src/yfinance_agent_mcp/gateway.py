@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -126,6 +127,7 @@ TICKER_DATASETS: dict[str, tuple[str, ...]] = {
     "fund_bond_ratings": ("funds_data", "bond_ratings"),
     "fund_sector_weightings": ("funds_data", "sector_weightings"),
 }
+_ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
 MARKET_REGIONS = (
     "US",
     "GB",
@@ -532,6 +534,9 @@ class YFinanceGateway:
                 ) from error
         if value is None:
             raise NotFound(f"Yahoo has no {dataset} for {symbol}")
+        if dataset == "isin" and not _ISIN.fullmatch(str(value)):
+            # yfinance answers "-" when its ISIN lookup (not a Yahoo service) finds nothing.
+            raise NotFound(f"no ISIN could be looked up for {symbol}")
         return value
 
     def open_live_stream(self) -> LiveStream:
