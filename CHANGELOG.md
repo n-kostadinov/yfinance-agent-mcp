@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
 ### Added
 
 - Acknowledgements for [yfinance](https://github.com/ranaroussi/yfinance) by Ran Aroussi
@@ -43,5 +45,6 @@ All notable changes to this project are documented here. The format follows
 - Documentation site, MCP Registry metadata and GitHub Actions for CI, docs, live tests
   and releases.
 
-[Unreleased]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/n-kostadinov/yfinance-agent-mcp/releases/tag/v0.1.0

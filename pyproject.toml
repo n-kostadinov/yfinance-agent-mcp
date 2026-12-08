@@ -1,6 +1,6 @@
 [project]
 name = "yfinance-agent-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "Read-only yfinance MCP server for AI trading-research agents: quotes, price history, news, screeners, fundamentals, options and live prices."
 readme = "README.md"
 license = "MIT"

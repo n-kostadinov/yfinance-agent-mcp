@@ -3,7 +3,7 @@
     "yfinance": {
       "command": "uvx",
       "args": [
-        "yfinance-agent-mcp@0.1.0"
+        "yfinance-agent-mcp@0.1.1"
       ]
     }
   }

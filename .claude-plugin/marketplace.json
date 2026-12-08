@@ -10,7 +10,7 @@
       "name": "yfinance",
       "source": "./plugins/yfinance",
       "description": "Yahoo Finance market data via yfinance for research agents: quotes, price history with indicators, news, screeners, fundamentals, options and live prices, plus a market-research skill.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     }
   ]
 }
