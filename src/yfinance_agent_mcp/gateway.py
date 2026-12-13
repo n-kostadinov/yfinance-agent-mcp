@@ -19,6 +19,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any, Protocol
+from urllib.parse import quote as quote_url
 
 import pandas as pd
 import yfinance as yf
@@ -127,6 +128,13 @@ TICKER_DATASETS: dict[str, tuple[str, ...]] = {
     "fund_bond_ratings": ("funds_data", "bond_ratings"),
     "fund_sector_weightings": ("funds_data", "sector_weightings"),
 }
+# Since December 2026 Yahoo sends these income lines empty under their old names, which are all
+# yfinance 1.8.0 asks for; the figures live on under these codes. Remove once yfinance uses them.
+_INCOME_LINE_CODES = {"Total Revenue": "EQ2CG", "Diluted EPS": "EQ4P8"}
+_CODE_PERIODS = {"yearly": "12M", "quarterly": "3M", "trailing": "TTM"}
+_TIMESERIES_URL = (
+    "https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/"
+)
 _ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
 MARKET_REGIONS = (
     "US",
@@ -478,6 +486,42 @@ class YFinanceGateway:
             frame = fetch(pretty=True, freq=freq)
         if not isinstance(frame, pd.DataFrame) or frame.empty:
             raise NotFound(f"Yahoo has no {freq} {statement} statement for {symbol}")
+        return self._fill_income_lines(frame, symbol, freq) if statement == "income" else frame
+
+    def _fill_income_lines(self, frame: pd.DataFrame, symbol: str, freq: str) -> pd.DataFrame:
+        """Add the lines Yahoo left out of an income statement, for the periods it has."""
+        types = {
+            f"{code}_{_CODE_PERIODS[freq]}": line
+            for line, code in _INCOME_LINE_CODES.items()
+            if line not in frame.index
+        }
+        if not types:
+            return frame
+        params = {
+            "symbol": symbol,
+            "type": ",".join(types),
+            "period1": int(datetime(2016, 12, 31, tzinfo=UTC).timestamp()),
+            "period2": int(datetime.now(UTC).timestamp()),
+        }
+        try:
+            with self._yahoo_call():
+                url = _TIMESERIES_URL + quote_url(symbol, safe="")
+                payload = YfData(session=self._session).get_raw_json(url, params=params)
+        except (NotFound, InvalidArgument) as error:
+            # Yahoo no longer knows the codes: the rest of the statement is still good.
+            logger.warning("no replacement income lines for %s: %s", symbol, error)
+            return frame
+        frame = frame.copy()
+        for series in (payload.get("timeseries") or {}).get("result") or []:
+            for name in types.keys() & series.keys():
+                values = {
+                    pd.Timestamp(point["asOfDate"]): point["restatedValue"]["raw"]
+                    for point in series[name]
+                    if point
+                }
+                row = pd.Series(values, dtype=float).reindex(frame.columns)
+                if row.notna().any():
+                    frame.loc[types[name]] = row
         return frame
 
     def valuation(self, symbol: str) -> pd.DataFrame:

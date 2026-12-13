@@ -27,7 +27,8 @@ Financial statements, valuation history or key ratios for one symbol.
 Key line items in `concise` mode:
 
 - **income:** `total_revenue`, `gross_profit`, `operating_income`, `net_income`,
-  `diluted_eps`, `ebitda`, `research_and_development`, `operating_expense`.
+  `diluted_eps`, `ebitda`, `research_and_development`, `operating_expense`. Yahoo has sent no
+  `ebitda` since December 2026, so it is missing until Yahoo or yfinance brings it back.
 - **balance:** `total_assets`, `total_liabilities_net_minority_interest`,
   `stockholders_equity`, `cash_and_cash_equivalents`, `total_debt`, `net_debt`,
   `working_capital`.
@@ -65,5 +66,6 @@ Key line items in `concise` mode:
 
 ## Limits and cost
 
-- One Yahoo request per statement; `key_stats` needs about three. Cached for 6 hours
+- One Yahoo request per statement, or two for `income` while Yahoo leaves `total_revenue` and
+  `diluted_eps` out of its regular answer (since December 2026); `key_stats` needs about three. Cached for 6 hours
   (category `fundamentals`).

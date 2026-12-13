@@ -17,6 +17,7 @@ async def test_quarterly_income_and_key_stats(live_client: Client) -> None:
     assert income.structured_content is not None
     assert stats.structured_content is not None
     assert income.structured_content["periods"][0]["total_revenue"] > 0
+    assert income.structured_content["periods"][0]["diluted_eps"] is not None
     assert stats.structured_content["key_stats"]["market_cap"] > 0
 
 

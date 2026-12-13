@@ -8,9 +8,10 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 import pytest
@@ -26,6 +27,7 @@ from yfinance_agent_mcp.models import SymbolMatch
 from yfinance_agent_mcp.ratelimit import RateLimiter
 
 SEARCH_PATH = "/v1/finance/search"
+TIMESERIES_PATH = "/ws/fundamentals-timeseries/v1/finance/timeseries/"
 
 
 @dataclass
@@ -41,6 +43,10 @@ class FakeResponse:
 
     def json(self) -> Any:
         return json.loads(self.text)
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise curl_requests.exceptions.HTTPError(f"HTTP {self.status_code}", response=self)  # type: ignore[arg-type]
 
 
 def chart_body(symbol: str, *, closes: list[float]) -> dict[str, Any]:
@@ -94,6 +100,24 @@ def chart_body(symbol: str, *, closes: list[float]) -> dict[str, Any]:
     }
 
 
+def timeseries_body(
+    types: list[str], values: dict[str, dict[str, float]], value_key: str
+) -> dict[str, Any]:
+    """One entry per requested type; like Yahoo, a type without data has only its ``meta``."""
+    result: list[dict[str, Any]] = []
+    for name in types:
+        entry: dict[str, Any] = {"meta": {"type": [name]}}
+        if name in values:
+            entry["timestamp"] = [
+                int(datetime.fromisoformat(f"{day}T00:00Z").timestamp()) for day in values[name]
+            ]
+            entry[name] = [
+                {"asOfDate": day, value_key: {"raw": value}} for day, value in values[name].items()
+            ]
+        result.append(entry)
+    return {"timeseries": {"result": result, "error": None}}
+
+
 class FakeYahoo:
     """Answers the Yahoo endpoints yfinance calls and records every request path."""
 
@@ -101,6 +125,19 @@ class FakeYahoo:
         self.paths: list[str] = []
         self.search_status = 200
         self.chart: dict[str, Any] = chart_body("AAPL", closes=[270.0, 271.5])
+        self.statement_lines: dict[str, dict[str, float]] = {}  # legacy names yfinance requests
+        self.coded_lines: dict[str, dict[str, float]] = {}  # the codes that replaced some of them
+        self.coded_status = 200
+        self.coded_requests: list[str] = []
+
+    def _timeseries(self, url: str, params: dict[str, Any]) -> FakeResponse:
+        if "type" not in params:  # yfinance puts the legacy names in the URL itself
+            types = parse_qs(urlsplit(url).query)["type"][0].split(",")
+            body = timeseries_body(types, self.statement_lines, "reportedValue")
+            return FakeResponse(200, json.dumps(body), url)
+        self.coded_requests.append(params["type"])
+        body = timeseries_body(params["type"].split(","), self.coded_lines, "restatedValue")
+        return FakeResponse(self.coded_status, json.dumps(body), url)
 
     def handle(self, method: str, url: str, **kwargs: Any) -> FakeResponse:
         parts = urlsplit(url)
@@ -124,6 +161,8 @@ class FakeYahoo:
             if params.get("range") == "1d":  # yfinance's timezone lookup
                 return FakeResponse(200, json.dumps(chart_body("AAPL", closes=[1.0])), url)
             return FakeResponse(200, json.dumps(self.chart), url)
+        if parts.path.startswith(TIMESERIES_PATH):
+            return self._timeseries(url, params)
         return FakeResponse(200, "", url)  # cookie and consent pages
 
 
@@ -189,6 +228,83 @@ def test_isin_placeholder_raises_not_found_instead_of_a_dash(gateway: YFinanceGa
     # yfinance answers "-" for symbols it cannot look up, such as crypto pairs.
     with pytest.raises(NotFound, match="no ISIN could be looked up for BTC-USD"):
         gateway.ticker_dataset("BTC-USD", "isin")
+
+
+def test_income_lines_yahoo_left_out_are_filled_from_their_codes(
+    gateway: YFinanceGateway, yahoo: FakeYahoo
+) -> None:
+    yahoo.statement_lines = {
+        "quarterlyOperatingRevenue": {"2026-06-30": 50.0, "2026-09-30": 60.0},
+    }
+    yahoo.coded_lines = {
+        # 2026-03-31 is not a period of the statement, so it must not become one.
+        "EQ2CG_3M": {"2026-03-31": 41.0, "2026-06-30": 51.0, "2026-09-30": 61.0},
+        "EQ4P8_3M": {"2026-09-30": 2.1},
+    }
+
+    frame = gateway.statement("JPM", "income", "quarterly")
+
+    newest, older = pd.Timestamp("2026-09-30"), pd.Timestamp("2026-06-30")
+    assert list(frame.columns) == [newest, older]
+    assert frame.loc["Total Revenue"].tolist() == [61.0, 51.0]
+    assert frame.loc["Operating Revenue"].tolist() == [60.0, 50.0]
+    assert frame.loc["Diluted EPS", newest] == 2.1
+    assert pd.isna(frame.loc["Diluted EPS", older])
+
+
+@pytest.mark.parametrize(
+    ("freq", "prefix", "suffix"),
+    [("yearly", "annual", "12M"), ("trailing", "trailing", "TTM")],
+)
+def test_only_missing_income_lines_are_requested_for_the_same_frequency(
+    gateway: YFinanceGateway, yahoo: FakeYahoo, freq: str, prefix: str, suffix: str
+) -> None:
+    yahoo.statement_lines = {f"{prefix}TotalRevenue": {"2026-09-30": 60.0}}
+    yahoo.coded_lines = {f"EQ4P8_{suffix}": {"2026-09-30": 8.98}}
+
+    frame = gateway.statement("AAPL", "income", freq)
+
+    assert yahoo.coded_requests == [f"EQ4P8_{suffix}"]
+    assert frame.loc["Total Revenue"].tolist() == [60.0]
+    assert frame.loc["Diluted EPS"].tolist() == [8.98]
+
+
+def test_complete_income_statement_and_other_statements_need_no_second_request(
+    gateway: YFinanceGateway, yahoo: FakeYahoo
+) -> None:
+    yahoo.statement_lines = {
+        "annualTotalRevenue": {"2026-09-30": 60.0},
+        "annualDilutedEPS": {"2026-09-30": 8.0},
+        "annualTotalAssets": {"2026-09-30": 300.0},
+    }
+
+    gateway.statement("AAPL", "income", "yearly")
+    gateway.statement("AAPL", "balance", "yearly")
+
+    assert yahoo.coded_requests == []
+
+
+@pytest.mark.parametrize("status", [200, 400, 404])
+def test_income_statement_survives_yahoo_dropping_the_codes(
+    gateway: YFinanceGateway, yahoo: FakeYahoo, status: int
+) -> None:
+    yahoo.statement_lines = {"annualOperatingRevenue": {"2026-09-30": 60.0}}
+    yahoo.coded_status = status
+
+    frame = gateway.statement("AAPL", "income", "yearly")
+
+    assert frame.index.tolist() == ["Operating Revenue"]
+
+
+def test_rate_limit_on_the_income_codes_is_reported_not_hidden(
+    gateway: YFinanceGateway, yahoo: FakeYahoo
+) -> None:
+    # A statement without revenue would otherwise stay in the result cache for hours.
+    yahoo.statement_lines = {"annualOperatingRevenue": {"2026-09-30": 60.0}}
+    yahoo.coded_status = 429
+
+    with pytest.raises(RateLimited):
+        gateway.statement("AAPL", "income", "yearly")
 
 
 def test_history_is_normalized_to_utc_bars_with_quote_fields(gateway: YFinanceGateway) -> None:

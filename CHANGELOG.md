@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-13
+
+### Fixed
+
+- `get_fundamentals` with `statement="income"` returns `total_revenue` and `diluted_eps`
+  again. Since December 2026 Yahoo sends both lines empty under the names yfinance 1.8.0
+  requests, for every symbol. The server now reads them from the codes Yahoo replaced them
+  with, only when they are missing. `ebitda` is still missing: it has no reliable replacement.
+
 ## [0.1.1] - 2026-12-08
 
 ### Added
@@ -45,6 +54,7 @@ All notable changes to this project are documented here. The format follows
 - Documentation site, MCP Registry metadata and GitHub Actions for CI, docs, live tests
   and releases.
 
-[Unreleased]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/n-kostadinov/yfinance-agent-mcp/releases/tag/v0.1.0
