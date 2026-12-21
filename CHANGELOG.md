@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-21
+
+### Changed
+
+- Require yfinance 1.9.0 or later ([release notes](https://github.com/ranaroussi/yfinance/releases/tag/1.9.0)).
+
 ## [0.1.2] - 2026-12-13
 
 ### Fixed
@@ -54,7 +60,8 @@ All notable changes to this project are documented here. The format follows
 - Documentation site, MCP Registry metadata and GitHub Actions for CI, docs, live tests
   and releases.
 
-[Unreleased]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/n-kostadinov/yfinance-agent-mcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/n-kostadinov/yfinance-agent-mcp/releases/tag/v0.1.0
